@@ -78,6 +78,36 @@ MIDI interface).
 The build also generates `build/gen/` (the font). It fails if a soft-double routine is linked
 (a `double` crept in) and checks the image, RAM and pool sizes.
 
+### M-Vave SMK-37 Pro / Elite / MKE-P37
+
+```
+./build.sh smk37 all            # build/fimba-smk37.fwsc, fimba-smk37-elite.fwsc, fimba-smk37-mke.fwsc
+BOARD=smk37 ./build.sh          # or: ./build.sh --board smk37  ->  build/fimba-smk37.fwsc
+```
+
+The same sources build for the M-Vave SMK-37 family (same AC791N chip, SPL and update loader; a different panel; see [SMK37.md](SMK37.md)).
+Every difference is behind `BOARD_SMK37` (C, default 0), which only this build sets (`-DBOARD_SMK37=1`,
+for the app and the update loader). The plain `./build.sh` is unchanged: its `build/fimba.bin`,
+`build/loader/ota.bin` and `build/fimba.fwsc` stay byte for byte what they were before the SMK port.
+The SMK build keeps its objects, app and loader in `build/smk37/` and writes the package
+`build/fimba-smk37.fwsc` (identity `SMK-37 Pro_800`; `--release X.Y` gives `fimba-smk37-X.Y.fwsc`,
+`SMK-37 Pro_8XXYYZZ`). `MODEL=elite` or `MODEL=mke` builds the same firmware under the SMK-37 Elite's or the
+MKE-P37's model name (identity `SMK-37 Elite_800` / `MKE-P37_800`, objects in `build/smk37-elite/` /
+`build/smk37-mke/`, packages `build/fimba-smk37-elite.fwsc` / `build/fimba-smk37-mke.fwsc`), so M-Vave's updater
+still takes that unit's factory package; the Starrykey 37 Play uses the Pro build. It differs from the FM-1 build in:
+
+- the flash map (`firmware/hal/fm1_flash_map.h`): an explicit allow-list with compile-time checks that no
+  window reaches the head (`0x0-0x3FFF`), BTIF / USRTRIM (`0xC0000-0xC1FFF`, the factory key and pad
+  calibration), the stock resources (`0xF4000-0xFDFFF`) or `key_mac` (`0xFF000-`), plus a second guard in the
+  RAM flash driver;
+- the store (`storage.c`): project and panel objects A/B at `0x9D000-0xA0FFF`, the store owner tag at `0xAF000`
+  (`FELUCCA_DATA_FAMILY="FIMBA"`, `FELUCCA_DATA_UNTAGGED_OK=0`); the update staging at `0xBB000` (`ota.c`);
+- the package layout (`tools/fm1pkg_make.py --board smk37`): PRCT `0x9D000`, the stock region table, app slot
+  `0x97400` (the linker script's XIP length is set per board);
+- the input HAL (`firmware/hal/smk_input.h`), the LCD pins and the pad LEDs (`fm1_lcd_hw.h`, `lcd.c`), and
+  the control mapping (`app/panel.c`, `app/plat_fm1.c`, `app/main_fm1.c`, `app/ui.c`);
+- no TRS MIDI IN (`OM_TRS` is 0: PH8 is a key-matrix row on the SMK).
+
 ## Tests
 
 ```

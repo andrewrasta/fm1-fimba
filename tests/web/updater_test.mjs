@@ -25,7 +25,7 @@ ok(got === "FM-1_8000100" && dev.bad === 0 && steps.includes("write") && steps.a
 const dev2 = new FakeFM1(image, { unplugAfter: 3 });
 dev2.boot("ota-FM-1_900", "Felucca Update");
 const t0 = Date.now();
-ok(await new Updater(dev2.access).resume(image) === false && Date.now() - t0 < 6000, "unplugged during the write: stops at once");
+ok(await new Updater(dev2.access).resume(image, undefined, "FM-1_800") === false && Date.now() - t0 < 6000, "unplugged during the write: stops at once");
 
 const dev3 = new FakeFM1(image, { unplugAfter: 2 });
 const e = await new Updater(dev3.access).install(image, "FM-1_800").then(() => null, (x) => x);

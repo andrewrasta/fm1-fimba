@@ -117,6 +117,11 @@ static struct {
     int16_t key_cents[NKEYS][4];       /* what each key plucked (to damp it, and its MIDI note off) */
     uint8_t key_n[NKEYS];
     uint8_t midi_note[NKEYS][4];
+#if BOARD_SMK37
+    int16_t ext_cents[10];             /* outer 10 keys (C3..E3, G#5..C6): what each plucked */
+    uint8_t ext_midi[10];
+    uint8_t ext_on[10];
+#endif
 } ui;
 
 static void say(const char *a, const char *b)
@@ -327,6 +332,14 @@ static void pool_hold(int cents, int first)
     pool_set(c, ui.pool_n + 1);
 }
 
+#if BOARD_SMK37
+static int key_vel(int k)
+{
+    uint8_t v = fm1_in.key_vel[SMK_KEY_F3 + (uint32_t)k];
+    return v ? (int)v : 100;
+}
+#endif
+
 static void white_down(int w)
 {
     if (ui.pat_on && keyboard()) {                   /* Keyboard: the keys held are the pattern's chord */
@@ -334,17 +347,28 @@ static void white_down(int w)
         ui.pool_fresh = 0;
         return;
     }
+#if BOARD_SMK37
+    key_pluck(WHITE_K[w], white_cents(w), key_vel(WHITE_K[w]), white_pan(w), 0);
+#else
     key_pluck(WHITE_K[w], white_cents(w), 100, white_pan(w), 0);
+#endif
 }
 
 static void black_down(int b)
 {
     int k = BLACK_K[b];
+#if BOARD_SMK37
+    int vel = key_vel(k);
+#endif
     if (keyboard()) {                                /* its own note (or, with the pattern, toward its chord) */
         if (ui.pat_on)
             pool_hold(key_cents(k), ui.pool_fresh), ui.pool_fresh = 0;
         else
+#if BOARD_SMK37
+            key_pluck(k, key_cents(k), vel, key_pan(k), 0);
+#else
             key_pluck(k, key_cents(k), 100, key_pan(k), 0);
+#endif
         return;
     }
     switch (proj.par[P_BLACK]) {
@@ -357,12 +381,20 @@ static void black_down(int b)
         }
         n = km_chord_cents(proj.par[P_SCALE], proj.par[P_KEY], octave_now(), b, c);
         for (i = 0; i < n; i++)                      /* a thumb across the tines: low to high, side to side */
+#if BOARD_SMK37
+            key_pluck(k, tune(c[i]), i ? (vel * 92 + 50) / 100 : vel, (i & 1) ? 55 : -55, i * proj.par[P_STRUM]);
+#else
             key_pluck(k, tune(c[i]), i ? 92 : 100, (i & 1) ? 55 : -55, i * proj.par[P_STRUM]);
+#endif
         break;
     }
     case BLK_SHARPS: {
         int w = BLACK_LEFT[b];
+#if BOARD_SMK37
+        key_pluck(k, tune(white_equal(w) + 100), vel, white_pan(w), 0);
+#else
         key_pluck(k, tune(white_equal(w) + 100), 100, white_pan(w), 0);
+#endif
         break;
     }
     default:                                         /* Perform */
@@ -554,6 +586,68 @@ static void midi_in(void)
     }
 }
 
+#if BOARD_SMK37
+static int ext_any_held(void)
+{
+    int i;
+    for (i = 0; i < 10; i++)
+        if (ui.ext_on[i])
+            return 1;
+    return 0;
+}
+
+static void ext_key_event(int32_t ev)
+{
+    uint32_t k = ((uint32_t)ev >> 8) & 0xFFu, vel = (uint32_t)ev & 0x7Fu;
+    uint32_t idx;
+    if (k < SMK_KEY_F3)
+        idx = k;                                     /* 0..4: C3..E3 */
+    else if (k >= SMK_KEY_F3 + NKEYS && k < FM1_NKEY)
+        idx = 5u + (k - (SMK_KEY_F3 + NKEYS));       /* 5..9: G#5..C6 */
+    else
+        return;
+    if (vel) {
+        int semi = (int)k - (int)SMK_KEY_F3;         /* -5..-1 or 27..31 */
+        int cents, pan;
+        if (ui.reset_ask)
+            reset_ask(0);
+        if (keyboard()) {
+            cents = key_cents(semi);
+            pan = (semi - 13) * 100 / 18;
+            if (pan < -100)
+                pan = -100;
+            if (pan > 100)
+                pan = 100;
+        } else {
+            /* Extend the kalimba's scale outward: C3..E3 play bass degrees -5..-1 below the tonic;
+             * G#5..C6 play upper degrees 16..20 above the 16 white tines. */
+            int deg = k < SMK_KEY_F3 ? (int)k - 5 : 16 + ((int)k - 32);
+            cents = tune(km_tonic_cents(proj.par[P_KEY], octave_now()) + km_degree_cents(proj.par[P_SCALE], deg));
+            pan = k < SMK_KEY_F3 ? -80 : 80;
+        }
+        if (ui.pat_on) {
+            pool_hold(cents, ui.pool_fresh);
+            ui.pool_fresh = 0;
+            ui.ext_on[idx] = 2;
+        } else {
+            km_pluck(cents, (int)vel, pan, 0);
+            ui.ext_cents[idx] = (int16_t)cents;
+            ui.ext_midi[idx] = cents_note(cents);
+            ui.ext_on[idx] = 1;
+            note_out(1, ui.ext_midi[idx], (uint8_t)vel);
+        }
+    } else if (ui.ext_on[idx]) {
+        if (ui.ext_on[idx] == 1) {
+            if (proj.par[P_RELEASE])
+                km_damp(ui.ext_cents[idx]);
+            note_out(0, ui.ext_midi[idx], 0);
+        }
+        ui.ext_on[idx] = 0;
+    }
+    ui.act_t = plat_ms();
+}
+#endif
+
 static void input(void)
 {
     uint32_t btn = plat_buttons(), keys = plat_keys(), ch, i;
@@ -590,7 +684,11 @@ static void input(void)
     ch = keys ^ ui.keys;
     if (ui.reset_ask && (ch & keys))                 /* a key while "RESET?" asks: kept (and it plays) */
         reset_ask(0);
+#if BOARD_SMK37
+    ui.pool_fresh = !ui.keys && !ext_any_held();
+#else
     ui.pool_fresh = !ui.keys;                    /* (several keys down in one scan: one new chord) */
+#endif
     ui.keys = keys;
     for (i = 0; i < NBLACK; i++)                       /* black first: an octave key held changes the tines */
         if (ch >> BLACK_K[i] & 1u) {
@@ -606,6 +704,13 @@ static void input(void)
             else
                 key_release(WHITE_K[i]);
         }
+#if BOARD_SMK37
+    {
+        int32_t ev;
+        while ((ev = smk_extkey_take()) >= 0)
+            ext_key_event(ev);
+    }
+#endif
     if (btn || keys || ch)
         ui.act_t = plat_ms();
     midi_in();
@@ -1017,8 +1122,13 @@ static void autosave(void)
     uint32_t now = plat_ms(), i;
     /* frozen grains are a drone that never ends: no erase under it. Live grains only replay what the
      * tines just played, so they don't count as sound (with Grains up they never stop spawning) */
+#if BOARD_SMK37
+    if (!ui.dirty || ui.btn || ui.keys || ext_any_held() || now - ui.act_t < AUTOSAVE_QUIET || ui.frozen || km_out_level > 0.0005f)
+        return;
+#else
     if (!ui.dirty || ui.btn || ui.keys || now - ui.act_t < AUTOSAVE_QUIET || ui.frozen || km_out_level > 0.0005f)
         return;
+#endif
     for (i = 0; i < KM_NVOICE; i++)
         if (km_voice_level[i] > 0.0f)
             return;

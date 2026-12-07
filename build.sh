@@ -1,8 +1,12 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
-# Build FiMba-1 on macOS (Felucca's build) (see BUILDING.md).
-#   ./build.sh [--release X.Y]
+# Ported to the M-Vave SMK-37 by andrii.tsyhanok (ra5ta).
+# Build FiMba-1 (see BUILDING.md).
+#   ./build.sh [--release X.Y] [--board fm1|smk37] [--model pro|elite|mke|all]
+#   ./build.sh smk37 [pro|elite|mke|all]
+#   BOARD            target board: fm1 (default) or smk37 (M-Vave SMK-37 -> build/fimba-smk37*.fwsc)
+#   MODEL            smk37: pro (default), elite, mke or all: the model name the keyboard reports
 #   JIELI_TOOLCHAIN  JieLi Linux toolchain (default: ~/.jieli/toolchain)
 #   AC79_SDK         JieLi AC79 SDK checkout (default: ~/fw-AC79_AIoT_SDK)
 set -e
@@ -17,4 +21,5 @@ PY="${PYTHON:-python3}"
 if [ "$(uname -s)" != Linux ] || [ "$(uname -m)" != x86_64 ]; then
     docker info >/dev/null 2>&1 || { echo "build.sh: Docker is not running"; exit 1; }
 fi
+export BOARD="${BOARD:-fm1}"     # read by tools/build.py (--board or positional arg overrides it)
 exec "$PY" tools/build.py "$@"

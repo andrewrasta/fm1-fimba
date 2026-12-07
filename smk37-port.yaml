@@ -1,0 +1,40 @@
+project:
+  name: FiMba-1
+  package_stem: fimba-smk37
+  delivery: upstream_pr
+  branch: smk37
+  copyright: "Ported to the M-Vave SMK-37 by andrii.tsyhanok (ra5ta)."
+  identity: keep
+  data_family: FIMBA
+  accept_untagged: false
+
+keys:
+  middle_27: fm1
+  outer_10: extend_range
+
+pads:
+  role: white_keys
+  velocity: true
+  colours: screen_palette
+  order: reading
+
+faders:
+  mode: 4_banks
+  pickup: soft_takeover
+  bank_a: [hardness, decay, tone, wah]
+  bank_b: [page_knob_1, page_knob_2, page_knob_3, page_knob_4]
+  bank_c: [reverb_level, reverb_size, grains_level, grain_spray]
+  bank_d: [delay_level, delay_feedback, stereo_width, worn]
+
+wheels:
+  calibration: self_calibrating
+  pitch_bend_semitones: 2
+  mod_wheel: vibrato_and_cc1
+
+buttons_and_knobs:
+  knobs: fm1_k1_to_k8
+  buttons_14: by_label
+  extra_buttons:
+    knob_bank: menu_home
+    fader_bank: cycle_fader_bank
+    left_right: page_prev_next

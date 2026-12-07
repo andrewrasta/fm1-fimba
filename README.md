@@ -16,7 +16,7 @@ sound hole you can cover for the kalimba "wah" and buzzers like an mbira's. Behi
 granular cloud, a ping-pong delay, a plate reverb, tape and lo-fi colour, a chorus and a filter.
 Mbira-style patterns can play over the chords you choose.
 
-> **Status: beta.** FiMba-1 runs on the FM-1. It's installed and playing on real hardware, put there
+> **Status: beta.** FiMba-1 runs on the FM-1 and the **M-VAVE SMK-37** family (Pro / Elite / MKE-P37 / Starrykey 37 Play; see **[SMK37.md](SMK37.md)**). It's installed and playing on real hardware, put there
 > with the page's own web updater. Custom firmware is still installed at your own risk: the package
 > is built so that the chip's own update mode can't be overwritten, the firmware falls back to a safe
 > mode if it can't start, and the stock firmware can always go back on; see

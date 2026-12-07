@@ -48,6 +48,28 @@ if [ -f build/fimba.fwsc ]; then
 else
     echo "  skip update-path tests (no build/fimba.fwsc: run ./build.sh)"
 fi
+# SMK-37 Pro (BOARD_SMK37): the flash map and the store, the package layout, the update path on SMK-layout
+# packages (made from the FM-1 app: only the layout matters), and the SMK build's own packages if present
+run smk-flash sh -c "$CC -O2 -Wall -Wno-unused-function -DBOARD_SMK37=1 -Ifirmware/hal -o $OUT/smk_flash_test \
+    tests/smk_flash_test.c && $OUT/smk_flash_test"
+run smk-storage sh -c "$CC -O2 -DBOARD_SMK37=1 -o $OUT/storage_test_smk tests/storage_test.c && $OUT/storage_test_smk"
+if [ -f build/fimba.fwsc ] && [ -n "${AC79_SDK:-}" ]; then
+    run smk-package sh -c "python3 tools/fm1pkg_make.py --board smk37 build/fimba.bin build/loader/ota.bin $OUT/smk_new.fwsc >/dev/null && \
+        python3 tests/smk_pkg_test.py $OUT/smk_new.fwsc"
+    run smk-ota-entry sh -c "$CC -DBOARD_SMK37=1 -o $OUT/ota_test_smk tests/ota_test.c && $OUT/ota_test_smk $OUT/smk_new.fwsc"
+    for m in 1 2; do                     # the MODEL=elite / mke builds of ota.c
+        run smk-ota-entry-model$m sh -c "$CC -DBOARD_SMK37=1 -DT_MODEL=$m -o $OUT/ota_test_smk_m$m tests/ota_test.c && \
+            $OUT/ota_test_smk_m$m $OUT/smk_new.fwsc"
+    done
+    run smk-update-loader sh -c "head -c 100000 build/fimba.bin > $OUT/old_app.bin && \
+        python3 tools/fm1pkg_make.py --board smk37 $OUT/old_app.bin build/loader/ota.bin $OUT/smk_old.fwsc >/dev/null && \
+        $CC -DBOARD_SMK37=1 -o $OUT/ldr_test_smk tests/ldr_test.c && $OUT/ldr_test_smk $OUT/smk_old.fwsc $OUT/smk_new.fwsc"
+else
+    echo "  skip SMK-37 Pro package tests (needs build/fimba.fwsc and AC79_SDK)"
+fi
+[ -f build/fimba-smk37.fwsc ] && run smk-build-package python3 tests/smk_pkg_test.py build/fimba-smk37.fwsc
+[ -f build/fimba-smk37-elite.fwsc ] && run smk-build-package-elite python3 tests/smk_pkg_test.py build/fimba-smk37-elite.fwsc "SMK-37 Elite_800"
+[ -f build/fimba-smk37-mke.fwsc ] && run smk-build-package-mke python3 tests/smk_pkg_test.py build/fimba-smk37-mke.fwsc "MKE-P37_800"
 run host-build sh host/build_host.sh
 if command -v emcc >/dev/null 2>&1; then
     run emu sh -c "sh web/emu/build.sh >/dev/null 2>&1 && node tests/host/emu_test.mjs build/emu/kalimba.wasm"

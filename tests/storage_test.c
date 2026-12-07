@@ -94,8 +94,12 @@ int main(void)
         uint32_t o, p, ok = 1;
         for (o = 0; o < OBJ_NOBJ; o++) {
             uint32_t a0 = st_sector(o, 0), a1 = st_sector(o, 1) + 4096;
+#if BOARD_SMK37                                    /* (-DBOARD_SMK37=1) the SMK store, below its owner tag 0xAF000 */
+            int in_data = a0 >= 0x9D000 && a1 <= 0xAF000;
+#else
             int in_data = (a0 >= 0x97000 && a1 <= 0xA0000) || (a0 >= 0xDC000 && a1 <= 0xE0000) ||
                           (a0 >= 0xFC000 && a1 <= 0xFF000);
+#endif
             if (!in_data || a1 - a0 != 8192)
                 ok = 0;
             for (p = 0; p < o; p++)
@@ -104,6 +108,29 @@ int main(void)
         }
         bad += check("objects in data regions, clear of the sample slots", (int)ok);
     }
+#if BOARD_SMK37
+    {   /* SMK store owner check (0xAF000): untagged or foreign family ("FELUCCA", "FOMNI") wiped; "FIMBA" kept */
+        memset(nor, 0xFF, sizeof nor);
+        st_save(OBJ_SETTINGS, "keep?", 5);
+        st_owner_cleared = 0;
+        st_owner_check();
+        bad += check("untagged store cleared on first boot",
+                     st_owner_cleared == 1 && st_load(OBJ_SETTINGS, got, 5) < 0 &&
+                     !memcmp(nor + ST_OWNER_SECTOR, "SMK37DATAFIMBA\0\0", 16));
+        st_save(OBJ_SETTINGS, "ours!", 5);
+        st_owner_cleared = 0;
+        st_owner_check();
+        bad += check("FIMBA store kept on next boot",
+                     st_owner_cleared == 0 && st_load(OBJ_SETTINGS, got, 5) == 5 && !memcmp(got, "ours!", 5));
+        st_erase(ST_OWNER_SECTOR);
+        st_prog(ST_OWNER_SECTOR, "SMK37DATAFELUCCA", 16);
+        st_owner_cleared = 0;
+        st_owner_check();
+        bad += check("foreign FELUCCA store cleared and re-tagged FIMBA",
+                     st_owner_cleared == 1 && st_load(OBJ_SETTINGS, got, 5) < 0 &&
+                     !memcmp(nor + ST_OWNER_SECTOR, "SMK37DATAFIMBA\0\0", 16));
+    }
+#endif
     printf("%s\n", bad ? "STORAGE TEST FAILED" : "storage test passed");
     return bad != 0;
 }

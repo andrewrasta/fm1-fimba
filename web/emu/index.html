@@ -562,7 +562,7 @@ window.addEventListener("beforeunload", (e) => { if (writing) { e.preventDefault
 
 function readPackage(raw, what) {                      /* a .fwsc: its identity and the image the device reads */
   const product = productOf(raw);
-  if (!/^FM-1_\d+$/.test(product)) throw new Error(`${what} is not an FM-1 firmware package`);
+  if (!/^(FM-1|SMK-37[ +].*|MKE-P37|STARRYKEY-37.*)_\d+$/i.test(product)) throw new Error(`${what} is not an FM-1 or SMK-37 firmware package`);
   return { image: logicalImage(raw), product };
 }
 
@@ -633,7 +633,7 @@ async function run(pkg, label, isStock) {
     const ota = await up.find((id) => /^ota-/i.test(id.model));
     if (ota) {                                       /* already in update mode: resume the write */
       ota.link.close();
-      if (await up.resume(pkg.image, step)) step("done", pkg.product);
+      if (await up.resume(pkg.image, step, pkg.product)) step("done", pkg.product);
       else status(ERR.stopped);
     } else {
       await up.install(pkg.image, pkg.product, step);

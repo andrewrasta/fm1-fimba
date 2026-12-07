@@ -10,6 +10,16 @@ uint32_t plat_buttons(void)
     for (i = 0; i < NB; i++)
         if (raw & (1u << panel.btn[i]))
             out |= 1u << i;
+#if BOARD_SMK37
+    if (raw & (1u << SMK_BTN_KNOB_BANK)) {
+        uint32_t mapped = 0;
+        for (i = 0; i < NB; i++)
+            if (panel.btn[i] == SMK_BTN_KNOB_BANK)
+                mapped = 1;
+        if (!mapped)
+            out |= 1u << B_HOME;
+    }
+#endif
     return out;
 }
 
@@ -27,6 +37,24 @@ uint32_t plat_master(void) { return master_q12; }
 
 /* LEDs: the picture is built off-line and copied one byte per column (Felucca: clearing
  * and relighting would let the 10 kHz scan catch the dark gap and flicker) */
+#if BOARD_SMK37
+static uint32_t smk_keys_lit, smk_keys_dim;
+static void led_pos_init(void) {}
+void plat_leds(uint32_t buttons, uint32_t keys, uint32_t dim_keys)
+{
+    uint8_t nl[SMK_NLED] = {0};
+    uint32_t i;
+    smk_keys_lit = keys;
+    smk_keys_dim = dim_keys;
+    for (i = 0; i < NB; i++) {
+        uint8_t id = panel.btn[i];
+        if (id < FM1_NBTN && ((buttons >> i) & 1u))
+            nl[id] = 1u;
+    }
+    for (i = 0; i < SMK_NLED; i++)
+        fm1_led[i] = nl[i];
+}
+#else
 static uint8_t led_pos[FM1_NKEY];
 static void led_pos_init(void)
 {
@@ -60,6 +88,7 @@ void plat_leds(uint32_t buttons, uint32_t keys, uint32_t dim_keys)
         fm1_led_dim[c] = nd[c];
     }
 }
+#endif
 
 /* MIDI: Felucca's rings carry 4-byte USB-MIDI event packets, byte 0 = cable / CIN */
 int plat_midi_in(uint32_t *pkt)
