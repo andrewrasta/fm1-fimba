@@ -167,9 +167,10 @@ python3 tools/check_fwsc.py build/fimba.fwsc --app build/fimba.bin --ref build/f
 
 Before the first install, get the way back ready:
 
-- Download M-VAVE's stock firmware (m-vave.com/download, FM-1 V15, "PC Firmware") and keep it.
-  `tools/fm1_rescue.py` accepts only that exact file (it checks its SHA-256), and it is what you'd
-  need if the FM-1 ever ends up in a crash loop.
+- Download M-VAVE's stock firmware (m-vave.com/download, FM-1 V16, "PC Firmware"; V15 is on the
+  Internet Archive) and keep it. `tools/fm1_rescue.py` accepts only those exact files (it checks their
+  SHA-256) and writes the one whose head the FM-1 has; it is what you'd need if the FM-1 ever ends up
+  in a crash loop.
 - `python3 tools/fm1_install.py --info` reads the identity of the connected FM-1 without writing
   anything: run it first to see that the installer finds the device.
 
@@ -179,3 +180,26 @@ CI releases: set `VERSION` to the new X.Y.Z, add its `## X.Y.Z` section to `CHAN
 merge to `main`. That run builds the release (the identity, FM-1_8XXYYZZ, is what the installer
 checks), tags the commit and publishes the GitHub Release and the site. `./build.sh --release X.Y.Z`
 makes the same release build locally.
+
+The package a release publishes is built by the shared FM-1 builder,
+[`zvenson/fm1-build` at `v1`](https://github.com/zvenson/fm1-build/tree/v1) (the `attested` job), as X0X,
+FoMni and others do. It checks out the commit, installs JieLi's Linux toolchain and the AC79 SDK at its
+fixed tag, runs `tools/build.py --release X.Y.Z` and `tests/run_tests.sh` (a failing test stops the
+release), and signs build provenance for the package. The release job verifies that signature and the
+package's CRCs, and warns if the package isn't byte-identical to the firmware job's (the one compared
+with FoMni's).
+
+The Firmware Hub shows a package as built from source only when the builder attested it *for a release
+tag*, and the run on `main` comes before the tag exists. So the release job then starts
+`.github/workflows/release-attest.yml` on the new tag. A tag pushed by a run starts no other run, but a
+dispatch does. That run builds the same commit again with the builder (`tools/attested_build.sh`, the
+same command both use), attests it for the tag and puts it on the release in place of the asset of the
+same name. The build is reproducible, so it's the same file. Its last job checks that: the release's
+package must have the SHA-256 the main run published and verify for `--source-ref refs/tags/vX.Y.Z`.
+
+To check a downloaded package yourself (GitHub CLI, signed in):
+
+```sh
+gh attestation verify fimba-X.Y.Z.fwsc --repo jadamsowers/fm1-fimba \
+  --signer-workflow zvenson/fm1-build/.github/workflows/build.yml
+```

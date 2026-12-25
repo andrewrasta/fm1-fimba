@@ -4,6 +4,36 @@ A release is a push to `main` that changes `VERSION` to a version with no tag ye
 release build, tags the commit `vX.Y.Z` and publishes the GitHub Release with that version's notes,
 taken from its section below. Add the section in the same pull request as the `VERSION` change.
 
+## 0.7.0
+
+- **Works with the newer FM-1s:** units sold since autumn 2026 (mostly on AliExpress) have a
+  different flash chip, the UC25HQ80. FiMba-1 didn't know it, so on those units nothing was saved
+  (NOT SAVED / FLASH ERROR) and new versions couldn't be installed from the web page. They now save and
+  update like any other FM-1. Nothing changes on the older units.
+- **Screen reader:** FiMba-1 tells the [FM-1 Screen Reader](https://charlesvestal.github.io/fm1-reader/) what
+  its screen shows, over USB: the page and its knobs, a knob's value as it turns, and what each button
+  did. Open that page in Chrome with the FM-1 plugged in: it speaks with its own voice, or hands the text
+  to your computer's screen reader. Nothing is sent unless the reader is listening.
+- **M-UPGRADE finds FiMba-1 again:** M-VAVE's updater, from version 3.11, didn't recognise FiMba-1
+  ("A USB MIDI device is present but did not answer"), so you couldn't use it to go back to the stock
+  firmware. It finds this version and later ones. To leave an older FiMba-1, use the web page's **Back
+  to the stock firmware**.
+- **Back to the stock firmware takes V16:** M-VAVE's download is now FM-1 V16, and the web page only
+  took V15. It takes either now; the FM-1 accepts only the one its bootloader matches, so if one is
+  refused, the page says to try the other (V15 is linked on the Internet Archive). The same button
+  also takes an FM-1 back from M-VAVE's FM1 Open firmware.
+- **Built from source, and signed:** the release's firmware is built on GitHub by the shared FM-1
+  builder, which signs a record of where it came from, for the release's tag. That's what The Firmware
+  Hub looks for to show a firmware as built from source, and anyone can check a downloaded package
+  (`gh attestation verify`, in the release notes).
+- **The web app with a keyboard or a screen reader:** every knob, button and key can be reached with Tab;
+  arrow keys turn a knob, Space or Enter holds a button or key, Shift+Enter keeps a button down. The app
+  speaks its screen as the FM-1 does, through your screen reader or its own voice (**Speak the screen**),
+  and a lit button says so. The single-key shortcuts only work while the panel has focus, and can be
+  turned off. There's a Mute button, and the text has more contrast.
+- **The web app on a phone:** at phone width the panel keeps its controls big enough to press, and
+  scrolls sideways in its own box.
+
 ## 0.6.1
 
 - **Less work with Reverb at 0:** once the reverb's tail has died away, the reverb stops running until

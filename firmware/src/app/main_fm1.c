@@ -490,7 +490,11 @@ static void fm1_main(void)
     uint32_t last_frame = 0;
     {
         uint32_t f = irq_save();
-        flash_ok = FL_JEDEC_OK(FL_FAR(fl_jedec_ram)());   /* the expected 1 MiB part, else RAM only */
+#if BOARD_SMK37
+        flash_ok = FL_JEDEC_OK(FL_FAR(fl_jedec_ram)());   /* SMK-37: 0xEB6014 / 0x856014 */
+#else
+        flash_ok = FM1B_FLASH_JEDEC_OK(FL_FAR(fl_jedec_ram)());   /* a known 1 MiB part, else RAM only */
+#endif
         irq_restore(f);
         if (flash_ok) {
             ota_boot_cleanup();
@@ -595,6 +599,12 @@ static void fm1_main(void)
             } else if (fm1_ms - t0 > 5000u) {
                 enter_uboot("UBOOT");
             }
+        }
+        {   /* a screen reader's SysEx (announce.c), before the updater looks */
+            const uint8_t *p;
+            uint32_t n;
+            if (ota_frame_get(&p, &n) && ann_frame(p, n, fm1_ms))
+                ota_frame_done();
         }
         ota_service();                              /* M-UPGRADE handshake (other SysEx is dropped) */
         if (usb.ota_req) {

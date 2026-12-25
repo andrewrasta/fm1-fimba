@@ -22,6 +22,7 @@
 #endif
 #include "fm1_lcd_hw.h"
 #include "fm1_flash.h"
+#include "fm1_flash_ok.h"   /* the flash parts the storage may use (FM1B_FLASH_JEDEC_OK) */
 #include "fm1_xip.h"
 #include "fm1_perf.h"
 
@@ -67,7 +68,7 @@ static inline int32_t clamp(int32_t v, int32_t lo, int32_t hi) { return v < lo ?
 #include "midi_uart.c"
 #endif
 
-static uint8_t flash_ok;          /* JEDEC id matched at boot */
+static uint8_t flash_ok;          /* a known flash part at boot (fm1_flash_ok.h) */
 static void audio_silence(void);
 static int st_read(uint32_t off, void *dst, uint32_t n)   /* 256-byte IRQ-off windows: audio keeps up */
 {
@@ -148,6 +149,16 @@ static void ota_commit(const uint8_t *parm)
 }
 
 #include "app/app.h"
+#define ANN_NAME "FiMba-1 " OM_VERSION
+#define ANN_DATA OM_POOL
+#include "ann_words.h"            /* the link to FiMba's words file (tools/gen_words.py, from firmware/words.tsv) */
+#include "announce.c"             /* the screen as text for a screen reader (fm1-reader) */
+static int ann_wire_send(const uint8_t *p, uint32_t n)   /* never waits: no room (nobody reading), not sent */
+{
+    if (!usb.config || usb.suspended || SXQ - (so_w - so_r) < (n + 2u) / 3u)
+        return -1;
+    return ota_wire_send(p, n);
+}
 #include "app/panel.c"
 #include "app/plat_fm1.c"
 #include "app/project.c"

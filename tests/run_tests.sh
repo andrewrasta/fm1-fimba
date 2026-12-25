@@ -29,6 +29,19 @@ run trs sh -c "$CC -O2 -w -Ifirmware/src -Ifirmware/hal -o $OUT/trs_test tests/h
 run kalimba sh -c "$CC -O2 -ffp-contract=off -std=c99 -Wall -Wextra -Wdouble-promotion -Werror -DOM_HOST -Ifirmware/src/dsp \
     -o $OUT/kalimba_test tests/host/kalimba_test.c firmware/src/dsp/kalimba.c && $OUT/kalimba_test $OUT/materials"
 run storage sh -c "$CC -O2 -o $OUT/storage_test tests/storage_test.c && $OUT/storage_test"
+run flash-ok sh -c "$CC -std=c99 -Wall -Wextra -Werror -o $OUT/flash_ok_test tests/host/flash_ok_test.c && $OUT/flash_ok_test"   # firmware/hal/fm1_flash_ok.h: the flash parts the storage may use
+# the M-UPGRADE handshake (firmware/src/ota.c): a release's identity cut to NAME_ and three digits for the plain
+# query (M-UPGRADE 3.11), the whole one for the query with body 01; a dev build's; the update loader's, whole
+for m in long short loader; do
+    case $m in long) f="" ;; short) f="-DTEST_ID='\"FM-1_800\"'" ;; loader) f="-DFELUCCA_LOADER=1" ;; esac
+    run "ota-hs-$m" sh -c "$CC -std=c11 -O1 -Wall -Wextra -Werror -Wno-unused-function $f -o $OUT/ota_hs_$m tests/ota_hs_test.c && $OUT/ota_hs_$m"
+done
+# the web installer's handshake (web/fm1ota.js): a firmware that answers M-UPGRADE 3.11's query short and its whole
+# identity to the one with 01, older builds, M-VAVE's firmware, the loader
+if command -v node >/dev/null 2>&1; then
+    run installer-hs node tests/host/installer_hs_test.mjs
+    run page-scripts python3 tests/page_script_test.py   # the page's scripts parse, the installer's modules inlined
+fi
 # the update path, against the firmware package (Felucca's tests; needs ./build.sh)
 if [ -f build/fimba.fwsc ]; then
     run ota-entry sh -c "$CC -o $OUT/ota_test tests/ota_test.c && $OUT/ota_test build/fimba.fwsc"
@@ -73,12 +86,13 @@ fi
 run host-build sh host/build_host.sh
 if command -v emcc >/dev/null 2>&1; then
     run emu sh -c "sh web/emu/build.sh >/dev/null 2>&1 && node tests/host/emu_test.mjs build/emu/kalimba.wasm"
-    CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+    CHROME="${CHROME:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}"
     [ -x "$CHROME" ] || CHROME="$(command -v google-chrome || command -v chromium || true)"
     # the installer as the page ships it, against a simulated FM-1
     run updater node tests/web/updater_test.mjs
     if [ -n "$CHROME" ]; then
         run standalone node tests/host/standalone_test.mjs "$CHROME"
+        run reader-page node tests/host/reader_page_test.mjs "$CHROME"   # the screen in words, the keyboard
         if [ -f build/fimba.fwsc ]; then       # the installer's buttons, end to end (needs a firmware build)
             run installer-page node tests/web/installer_page_test.mjs "$CHROME"
         fi
